@@ -238,6 +238,21 @@ hr {
     border-radius: 4px;
 }
 
+/* Same glossy button in gray, for a second choice next to an orange one */
+.btn-gray {
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5);
+    background: linear-gradient(#a8a8a8, #858585 50%, #767676 51%, #828282);
+    border-color: #4a4a4a;
+}
+
+.btn-gray:hover {
+    background: linear-gradient(#b8b8b8, #939393 50%, #858585 51%, #919191);
+}
+
+.btn-gray:active {
+    background: linear-gradient(#767676, #858585);
+}
+
 /* ---------------- Sidebar ---------------- */
 
 .side-logo {
@@ -256,6 +271,10 @@ hr {
 
 .sidebar p {
     margin: 0 0 8px;
+}
+
+.side-web {
+    margin-top: 12px;
 }
 
 /* ---------------- Downloads ---------------- */
