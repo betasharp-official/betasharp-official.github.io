@@ -123,21 +123,21 @@ function renderReleases(releases, container) {
       noAssets.textContent = "No downloadable files.";
       assetsDiv.appendChild(noAssets);
     } else {
-      release.assets.forEach((asset) => {
-        const assetWrapper = document.createElement("div");
+      const groups = groupByPlatform(release.assets);
+      if (groups) {
+        groups.forEach((group) => assetsDiv.appendChild(renderPlatformGroup(release, group)));
+      } else {
+        release.assets.forEach((asset) => {
+          const assetWrapper = document.createElement("div");
+          assetWrapper.appendChild(assetLink(release, asset, asset.name));
 
-        const link = document.createElement("a");
-        link.href = asset.browser_download_url;
-        link.textContent = asset.name;
-        link.download = release.name + "-" + asset.name;
-        assetWrapper.appendChild(link);
+          const downloadCount = document.createElement("p");
+          downloadCount.textContent = `${asset.download_count} ↓`;
+          assetWrapper.appendChild(downloadCount);
 
-        const downloadCount = document.createElement("p");
-        downloadCount.textContent = `${asset.download_count} ↓`;
-        assetWrapper.appendChild(downloadCount);
-
-        assetsDiv.appendChild(assetWrapper);
-      });
+          assetsDiv.appendChild(assetWrapper);
+        });
+      }
     }
 
     const date = document.createElement("p");
@@ -179,6 +179,124 @@ function renderReleases(releases, container) {
 
     container.appendChild(div);
   });
+}
+
+// Asset names like "client-win-x64.zip": optional component, then os-arch.
+const PLATFORM_ASSET = /^(?:(.+)-)?(win|linux|osx)-([a-z0-9]+)\.zip$/i;
+const OS_LABELS = { win: "Windows", linux: "Linux", osx: "macOS" };
+const OS_ORDER = ["win", "linux", "osx"];
+const HIDDEN_IN_GROUPS = ["manifest.json"];
+
+// Returns platform groups when the release ships for 2+ platforms, otherwise null
+// (so older single-file releases keep the flat layout).
+function groupByPlatform(assets) {
+  const groups = new Map();
+  for (const asset of assets) {
+    if (HIDDEN_IN_GROUPS.includes(asset.name.toLowerCase())) continue;
+    const match = PLATFORM_ASSET.exec(asset.name);
+    if (!match) return null; // unknown file: don't risk hiding it
+    const [, component, os, arch] = match;
+    const key = `${os.toLowerCase()}-${arch.toLowerCase()}`;
+    if (!groups.has(key)) {
+      groups.set(key, { os: os.toLowerCase(), arch: arch.toLowerCase(), files: [], downloads: 0 });
+    }
+    const group = groups.get(key);
+    group.files.push({ asset, component });
+    group.downloads += asset.download_count;
+  }
+  if (groups.size < 2) return null;
+
+  return [...groups.values()].sort(
+    (a, b) => OS_ORDER.indexOf(a.os) - OS_ORDER.indexOf(b.os) || a.arch.localeCompare(b.arch),
+  );
+}
+
+// One button per platform; clicking it opens a popup with a button per file.
+function renderPlatformGroup(release, group) {
+  const wrapper = document.createElement("div");
+  const platformLabel = `${OS_LABELS[group.os] || group.os} ${group.arch}`;
+
+  // Only one file for this platform: plain download button, no popup.
+  if (group.files.length === 1) {
+    const { asset } = group.files[0];
+    const link = assetLink(release, asset, platformLabel);
+    link.title = asset.name;
+    wrapper.appendChild(link);
+
+    const downloadCount = document.createElement("p");
+    downloadCount.textContent = `${asset.download_count} ↓`;
+    wrapper.appendChild(downloadCount);
+    return wrapper;
+  }
+
+  wrapper.className = "platform";
+
+  const toggle = document.createElement("a");
+  toggle.href = "#";
+  toggle.className = "platform-toggle";
+  toggle.setAttribute("role", "button");
+  toggle.setAttribute("aria-haspopup", "true");
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.textContent = `${platformLabel} ▾`;
+  wrapper.appendChild(toggle);
+
+  const downloadCount = document.createElement("p");
+  downloadCount.textContent = `${group.downloads} ↓`;
+  wrapper.appendChild(downloadCount);
+
+  const menu = document.createElement("div");
+  menu.className = "platform-menu";
+  menu.hidden = true;
+  group.files
+    .sort((a, b) => (a.component || "").localeCompare(b.component || ""))
+    .forEach(({ asset, component }) => {
+      const item = document.createElement("div");
+      const label = component ? component[0].toUpperCase() + component.slice(1) : "Download";
+      const link = assetLink(release, asset, label);
+      link.title = asset.name;
+      item.appendChild(link);
+
+      const count = document.createElement("p");
+      count.textContent = `${asset.download_count} ↓`;
+      item.appendChild(count);
+
+      menu.appendChild(item);
+    });
+  wrapper.appendChild(menu);
+
+  toggle.onclick = (event) => {
+    event.preventDefault();
+    const opening = menu.hidden;
+    closePlatformMenus();
+    if (opening) {
+      menu.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+    }
+  };
+
+  return wrapper;
+}
+
+function closePlatformMenus() {
+  document.querySelectorAll(".platform-menu").forEach((menu) => (menu.hidden = true));
+  document
+    .querySelectorAll(".platform-toggle")
+    .forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
+}
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".platform")) closePlatformMenus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closePlatformMenus();
+});
+
+function assetLink(release, asset, text) {
+  const link = document.createElement("a");
+  link.href = asset.browser_download_url;
+  link.textContent = text;
+  link.download = (release.name || release.tag_name) + "-" + asset.name;
+  return link;
 }
 
 window.addEventListener("popstate", () => selectSource(getSourceFromUrl(), false));

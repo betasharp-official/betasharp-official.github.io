@@ -404,6 +404,28 @@ hr {
     margin: 0;
 }
 
+.assets .platform {
+    position: relative;
+}
+
+.assets .platform-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    flex-direction: row;
+    gap: 10px;
+    padding: 8px 10px 6px;
+    border: 1px solid #888;
+    background: #1c1c1c;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+.assets .platform-menu[hidden] {
+    display: none;
+}
+
 .reactions {
     position: absolute;
     top: 12px;
